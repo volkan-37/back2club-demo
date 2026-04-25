@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back2Club — Live Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.9.0/ethers.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#0a140d; --surface:#0f1f13; --surface2:#162a1a; --border:#1e3d24;
+  --green:#22c55e; --green-dim:#16a34a; --green-glow:#22c55e33;
+  --amber:#f59e0b; --red:#ef4444; --gray:#6b7280;
+  --text:#e8f5e9; --text-dim:#86a892;
+  --mono:'Space Mono',monospace; --sans:'DM Sans',sans-serif;
+}
+html,body { background:var(--bg); color:var(--text); font-family:var(--sans); font-size:14px; min-height:100vh; }
+body::before {
+  content:''; position:fixed; inset:0; z-index:0;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:40px 40px; opacity:0.25; pointer-events:none;
+}
+.wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:20px 16px 60px; }
+
+/* HEADER */
+header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; padding-bottom:14px; border-bottom:1px solid var(--border); }
+.logo { display:flex; align-items:center; gap:10px; }
+.logo-mark { width:32px; height:32px; background:var(--green); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-weight:700; font-size:13px; color:#000; }
+.logo-text { font-family:var(--mono); font-size:15px; font-weight:700; }
+.logo-sub { font-size:10px; color:var(--text-dim); }
+.net-badge { display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--border); border-radius:99px; padding:5px 12px; font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+.net-dot { width:7px; height:7px; border-radius:50%; background:var(--amber); transition:background 0.3s; }
+.net-dot.ok { background:var(--green); }
+
+/* CONFIG */
+.config { background:var(--surface); border:1px solid var(--amber); border-radius:12px; padding:14px 18px; margin-bottom:16px; }
+.config h3 { font-family:var(--mono); font-size:10px; color:var(--amber); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+.cfg-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+.cfg-field label { display:block; font-size:10px; color:var(--text-dim); font-family:var(--mono); margin-bottom:3px; }
+.cfg-field input { width:100%; background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:7px 9px; color:var(--green); font-family:var(--mono); font-size:10px; outline:none; }
+.cfg-field input:focus { border-color:var(--green); }
+.cfg-field input::placeholder { color:#2d4a32; }
+.cfg-btns { display:flex; gap:8px; flex-wrap:wrap; }
+
+/* ACCOUNT BAR */
+.acct-bar { display:none; gap:8px; margin-bottom:16px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:10px; flex-wrap:wrap; align-items:center; }
+.acct-lbl { font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+.acct-btn { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font-family:var(--mono); font-size:9px; color:var(--text-dim); cursor:pointer; transition:all 0.2s; text-align:center; }
+.acct-btn:hover { border-color:var(--green); color:var(--green); }
+.acct-btn.active { background:var(--green-glow); border-color:var(--green); color:var(--green); }
+.cur-acct { margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+.cur-acct span { color:var(--green); }
+
+/* PROGRESS */
+.prog { display:flex; align-items:center; margin-bottom:16px; }
+.prog-step { display:flex; align-items:center; gap:5px; flex:1; }
+.prog-step:last-child { flex:0; }
+.prog-c { width:24px; height:24px; border-radius:50%; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:9px; font-family:var(--mono); font-weight:700; flex-shrink:0; transition:all 0.3s; color:var(--gray); }
+.prog-c.active { border-color:var(--green); color:var(--green); }
+.prog-c.done   { background:var(--green); border-color:var(--green); color:#000; }
+.prog-l { flex:1; height:1px; background:var(--border); transition:background 0.3s; }
+.prog-l.done { background:var(--green); }
+.prog-lbl { font-family:var(--mono); font-size:9px; color:var(--gray); }
+
+/* GRID */
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.card-hd { padding:10px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.card-title { font-family:var(--mono); font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:1px; }
+.card-body { padding:14px; }
+
+/* PASSPORT */
+.pp-player { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.pp-avatar { width:44px; height:44px; background:var(--surface2); border:2px solid var(--green-dim); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; }
+.pp-name { font-size:15px; font-weight:600; margin-bottom:2px; }
+.pp-meta { font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+.pp-id { font-family:var(--mono); font-size:9px; color:var(--green); background:var(--green-glow); padding:3px 7px; border-radius:4px; word-break:break-all; margin-bottom:12px; }
+.tp { display:flex; gap:8px; margin-bottom:7px; opacity:0; transform:translateX(-8px); transition:all 0.4s; }
+.tp.vis { opacity:1; transform:translateX(0); }
+.tp-line { width:3px; background:var(--green); border-radius:2px; flex-shrink:0; }
+.tp-box { flex:1; background:var(--surface2); border:1px solid var(--green-dim); border-radius:7px; padding:7px 10px; }
+.tp-club { font-weight:600; font-size:12px; margin-bottom:2px; }
+.tp-dates { font-family:var(--mono); font-size:9px; color:var(--text-dim); margin-bottom:4px; }
+.tp-tags { display:flex; gap:4px; flex-wrap:wrap; }
+.tag { font-family:var(--mono); font-size:8px; padding:2px 5px; border-radius:3px; border:1px solid; }
+.tag-g { color:var(--green); border-color:var(--green-dim); background:var(--green-glow); }
+.tag-x { color:var(--gray); border-color:#374151; }
+
+/* STEPS */
+.steps { display:flex; flex-direction:column; gap:7px; }
+.sr { background:var(--surface2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; display:flex; align-items:center; gap:10px; transition:all 0.3s; }
+.sr.active  { border-color:var(--green); }
+.sr.done    { border-color:var(--green-dim); opacity:0.65; }
+.sr.waiting { opacity:0.38; }
+.sn { width:26px; height:26px; border-radius:50%; background:var(--border); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; font-weight:700; flex-shrink:0; transition:all 0.3s; }
+.sr.active .sn { background:var(--green); color:#000; }
+.sr.done   .sn { background:var(--green-dim); color:#000; }
+.si { flex:1; }
+.si-title { font-size:12px; font-weight:500; margin-bottom:1px; }
+.si-sub   { font-family:var(--mono); font-size:9px; color:var(--text-dim); }
+.sa { font-family:var(--mono); font-size:8px; padding:2px 6px; border-radius:3px; border:1px solid; white-space:nowrap; }
+.sa-g { color:var(--green); border-color:var(--green-dim); background:var(--green-glow); }
+.sa-a { color:var(--amber); border-color:#78350f; background:#78350f22; }
+
+/* FEE & PREVIEW */
+.fee-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.fee-row input { flex:1; background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:7px 11px; color:var(--text); font-family:var(--mono); font-size:13px; outline:none; }
+.fee-row input:focus { border-color:var(--green); }
+.fee-unit { font-family:var(--mono); font-size:10px; color:var(--text-dim); }
+.preview { background:var(--surface2); border:1px solid var(--border); border-radius:7px; padding:10px; margin-bottom:10px; }
+.prev-title { font-family:var(--mono); font-size:9px; color:var(--text-dim); text-transform:uppercase; margin-bottom:7px; }
+.prev-row { display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid var(--border); font-size:11px; }
+.prev-row:last-child { border-bottom:none; }
+.prev-amt { font-family:var(--mono); font-weight:700; }
+.prev-amt.g { color:var(--green); }
+.prev-amt.d { color:var(--text-dim); }
+
+/* BUTTONS */
+.btn { background:var(--green); color:#000; border:none; border-radius:7px; padding:7px 14px; font-family:var(--mono); font-size:10px; font-weight:700; cursor:pointer; transition:opacity 0.2s,transform 0.1s; }
+.btn:hover:not(:disabled) { opacity:0.9; transform:translateY(-1px); }
+.btn:disabled { opacity:0.35; cursor:not-allowed; }
+.btn-o { background:transparent; border:1px solid var(--green); color:var(--green); }
+.btn-sm { padding:5px 10px; font-size:9px; }
+
+/* PAYMENTS */
+.full { grid-column:1/-1; }
+.pay-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:9px; }
+.pay-card { background:var(--surface2); border:1px solid var(--border); border-radius:9px; padding:12px; opacity:0; transform:translateY(7px); transition:all 0.5s; }
+.pay-card.paid { opacity:1; transform:translateY(0); border-color:var(--green); box-shadow:0 0 18px var(--green-glow); animation:glow 0.6s ease-out; }
+@keyframes glow { 0%{box-shadow:0 0 0 var(--green-glow)} 50%{box-shadow:0 0 28px var(--green-glow)} 100%{box-shadow:0 0 18px var(--green-glow)} }
+.pay-club { font-size:12px; font-weight:600; margin-bottom:2px; }
+.pay-co   { font-size:10px; color:var(--text-dim); margin-bottom:8px; }
+.pay-amt  { font-family:var(--mono); font-size:24px; font-weight:700; color:var(--green); margin-bottom:2px; }
+.pay-fml  { font-family:var(--mono); font-size:8px; color:var(--text-dim); margin-bottom:6px; }
+.pay-tx   { font-family:var(--mono); font-size:7px; color:var(--green); background:var(--green-glow); padding:2px 5px; border-radius:3px; display:none; word-break:break-all; }
+.pay-card.paid .pay-tx { display:block; }
+.pay-wait { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:90px; color:var(--text-dim); }
+
+/* LOG */
+.log-body { max-height:160px; overflow-y:auto; }
+.log-entry { display:flex; gap:8px; padding:7px 14px; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:9px; animation:si 0.3s ease-out; }
+@keyframes si { from{opacity:0;transform:translateX(-5px)} to{opacity:1} }
+.log-time { color:var(--gray); white-space:nowrap; }
+.ld { width:6px; height:6px; border-radius:50%; margin-top:2px; flex-shrink:0; }
+.ld.g{background:var(--green)} .ld.a{background:var(--amber)} .ld.x{background:var(--gray)} .ld.r{background:var(--red)}
+.log-msg { color:var(--text-dim); flex:1; line-height:1.5; }
+.log-msg strong { color:var(--text); }
+
+/* STATUS */
+.status { margin-top:14px; padding:9px 13px; background:var(--surface); border:1px solid var(--border); border-radius:7px; font-family:var(--mono); font-size:10px; color:var(--text-dim); display:flex; align-items:center; gap:8px; }
+.sd { width:6px; height:6px; border-radius:50%; background:var(--gray); flex-shrink:0; }
+.status.ok .sd{background:var(--green)} .status.warn .sd{background:var(--amber)} .status.err .sd{background:var(--red)}
+
+.spinner { display:inline-block; width:9px; height:9px; border:2px solid var(--border); border-top-color:var(--green); border-radius:50%; animation:spin 0.8s linear infinite; }
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:var(--border)}
+.eth-lnk { display:inline-flex; align-items:center; gap:3px; color:var(--green); font-family:var(--mono); font-size:8px; text-decoration:none; background:var(--green-glow); padding:2px 5px; border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">B2</div>
+    <div><div class="logo-text">Back2Club</div><div class="logo-sub">Live Demo · Sepolia Testnet</div></div>
+  </div>
+  <div class="net-badge"><div class="net-dot" id="nd"></div><span id="nl">Not connected</span></div>
+</header>
+
+<div class="config">
+  <h3>⚙ Contract Addresses</h3>
+  <div class="cfg-row">
+    <div class="cfg-field"><label>PlayerRegistry</label><input id="ra" value="0x303871C8231A0F21Da338CABD1d36E5198629F2e" placeholder="0x..."></div>
+    <div class="cfg-field"><label>SolidarityEscrow</label><input id="ea" value="0x72D30E03731Ede3b4626273208c626a06d413B06" placeholder="0x..."></div>
+  </div>
+  <div class="cfg-btns">
+    <button class="btn" onclick="connectWallet()">Connect MetaMask & Load</button>
+    <button class="btn btn-o btn-sm" onclick="runMock()">▶ Mock demo</button>
+  </div>
+</div>
+
+<div class="acct-bar" id="ab">
+  <span class="acct-lbl">Switch account →</span>
+  <button class="acct-btn active" id="ab1" onclick="swAcc(0)">Account 1<br><span style="font-size:7px;opacity:0.6">Federation/Buyer</span></button>
+  <button class="acct-btn" id="ab2" onclick="swAcc(1)">Account 2<br><span style="font-size:7px;opacity:0.6">Seller</span></button>
+  <button class="acct-btn" id="ab3" onclick="swAcc(2)">Account 3<br><span style="font-size:7px;opacity:0.6">Clubs wallet</span></button>
+  <div class="cur-acct">Active: <span id="ca">—</span></div>
+</div>
+
+<div class="prog" id="pg">
+  <div class="prog-step"><div class="prog-c active" id="pc1">1</div><span class="prog-lbl" style="margin-left:4px">Connect</span></div>
+  <div class="prog-l" id="pl1"></div>
+  <div class="prog-step"><div class="prog-c" id="pc2">2</div><span class="prog-lbl" style="margin-left:4px">Initiate</span></div>
+  <div class="prog-l" id="pl2"></div>
+  <div class="prog-step"><div class="prog-c" id="pc3">3</div><span class="prog-lbl" style="margin-left:4px">Confirm</span></div>
+  <div class="prog-l" id="pl3"></div>
+  <div class="prog-step"><div class="prog-c" id="pc4">4</div><span class="prog-lbl" style="margin-left:4px">Deposit</span></div>
+  <div class="prog-l" id="pl4"></div>
+  <div class="prog-step" style="flex:0"><div class="prog-c" id="pc5">✓</div><span class="prog-lbl" style="margin-left:4px">Paid</span></div>
+</div>
+
+<div class="grid">
+
+  <!-- PASSPORT -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-title">🪪 Player Passport</span>
+      <a href="#" target="_blank" id="el" class="eth-lnk" style="display:none">↗ Etherscan</a>
+    </div>
+    <div class="card-body">
+      <div class="pp-player">
+        <div class="pp-avatar">⚽</div>
+        <div><div class="pp-name">Kwame Mensah</div><div class="pp-meta">Born 2003 · Ghana 🇬🇭</div></div>
+      </div>
+      <div class="pp-id">Player ID: <span id="pid">0x7143…838f</span></div>
+      <div id="tpl"><div style="color:var(--text-dim);font-size:10px;font-family:var(--mono)">Loading…</div></div>
+    </div>
+  </div>
+
+  <!-- STEPS -->
+  <div class="card">
+    <div class="card-hd"><span class="card-title">⚡ Transfer Execution</span></div>
+    <div class="card-body">
+      <div style="margin-bottom:10px">
+        <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);margin-bottom:5px;text-transform:uppercase">Transfer fee</div>
+        <div class="fee-row">
+          <input type="number" id="fi" value="0.001" step="0.001" min="0.0001" oninput="updPrev()">
+          <span class="fee-unit">ETH testnet<br><span style="font-size:7px;opacity:0.5">USDC in production</span></span>
+        </div>
+        <div class="preview">
+          <div class="prev-title">Solidarity distribution preview</div>
+          <div id="pr"></div>
+        </div>
+      </div>
+      <div class="steps">
+        <div class="sr active" id="sr1">
+          <div class="sn">1</div>
+          <div class="si"><div class="si-title">Initiate Transfer</div><div class="si-sub">Buying club creates transfer</div></div>
+          <span class="sa sa-g">Account 1</span>
+          <button class="btn btn-sm" id="b1" onclick="s1()">Go</button>
+        </div>
+        <div class="sr waiting" id="sr2">
+          <div class="sn">2</div>
+          <div class="si"><div class="si-title">Seller Confirms</div><div class="si-sub">Selling club approves</div></div>
+          <span class="sa sa-a">Account 2</span>
+          <button class="btn btn-sm" id="b2" onclick="s2()" disabled>Go</button>
+        </div>
+        <div class="sr waiting" id="sr3">
+          <div class="sn">3</div>
+          <div class="si"><div class="si-title">Federation Confirms</div><div class="si-sub">Federation validates</div></div>
+          <span class="sa sa-g">Account 1</span>
+          <button class="btn btn-sm" id="b3" onclick="s3()" disabled>Go</button>
+        </div>
+        <div class="sr waiting" id="sr4">
+          <div class="sn">4</div>
+          <div class="si"><div class="si-title">Deposit Escrow</div><div class="si-sub">Lock funds in contract</div></div>
+          <span class="sa sa-g">Account 1</span>
+          <button class="btn btn-sm" id="b4" onclick="s4()" disabled>Go</button>
+        </div>
+        <div class="sr waiting" id="sr5">
+          <div class="sn">5</div>
+          <div class="si"><div class="si-title">Execute & Distribute</div><div class="si-sub">Automatic solidarity payments</div></div>
+          <span class="sa sa-g">Account 1</span>
+          <button class="btn btn-sm" id="b5" onclick="s5()" disabled>Go</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENTS -->
+  <div class="card full">
+    <div class="card-hd">
+      <span class="card-title">💸 Solidarity Payments — Real-time</span>
+      <span id="tb" style="font-family:var(--mono);font-size:10px;color:var(--green)"></span>
+    </div>
+    <div class="card-body">
+      <div class="pay-grid" id="pg2">
+        <div class="pay-wait"><div style="font-size:26px;opacity:0.3;margin-bottom:5px">⏳</div><div style="font-family:var(--mono);font-size:10px">Awaiting execution</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="card full">
+    <div class="card-hd">
+      <span class="card-title">📡 Blockchain Event Log</span>
+      <button class="btn btn-o btn-sm" onclick="clrLog()">Clear</button>
+    </div>
+    <div class="log-body" id="lb">
+      <div class="log-entry"><span class="log-time">--:--:--</span><span class="ld x"></span><span class="log-msg">Dashboard ready. Connect wallet or run mock demo.</span></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="status warn" id="sb"><div class="sd"></div><span id="sm">Not connected</span></div>
+
+</div>
+<script>
+const PID="0x714303671715f1825a8b389b8cd8d25ce5f17ab0441abe8ed4b35a52f627838f";
+const SELLER="0x87cE1cf2A5F8c6fbE503f744eAD4a6A3B0F47D24";
+const CLUBS=[{id:1,name:"Accra FC",co:"GH 🇬🇭",as:12,ae:16},{id:2,name:"Ligue des Champions FC",co:"FR 🇫🇷",as:16,ae:20}];
+
+const RABI=[
+  "function getTrainingHistoryLength(bytes32) external view returns (uint256)",
+  "function getTrainingPeriod(bytes32,uint256) external view returns (uint256,uint16,uint16,uint8,uint8,bool,bool)",
+  "function isTrainingPeriodEligible(bytes32,uint256) external view returns (bool)",
+  "function getClubWallet(uint256) external view returns (address)",
+  "function clubs(uint256) external view returns (string,string,address,bool,uint256)",
+];
+const EABI=[
+  "function nextTransferId() external view returns (uint256)",
+  "function initiateTransfer(bytes32,address,uint256,bool) external returns (uint256)",
+  "function confirmTransferBySeller(uint256) external",
+  "function confirmTransferByFederation(uint256) external",
+  "function depositTransferFee(uint256) external payable",
+  "function executeTransfer(uint256) external",
+  "event SolidarityPaid(uint256 indexed,uint256 indexed,address,uint256)",
+  "event TransferExecuted(uint256 indexed,uint256,uint256,uint256)",
+  "event TransferInitiated(uint256 indexed,bytes32 indexed,address indexed,address,uint256)",
+];
+
+let provider,signer,reg,esc,tid=null,MOCK=false,accs=[];
+
+function lg(msg,t="x"){
+  const now=new Date().toTimeString().slice(0,8);
+  const d=document.createElement("div");
+  d.className="log-entry";
+  d.innerHTML=`<span class="log-time">${now}</span><span class="ld ${t}"></span><span class="log-msg">${msg}</span>`;
+  document.getElementById("lb").prepend(d);
+}
+function clrLog(){document.getElementById("lb").innerHTML="";}
+function setSt(msg,t="warn"){const b=document.getElementById("sb");b.className=`status ${t}`;document.getElementById("sm").textContent=msg;}
+function setPg(n){
+  for(let i=1;i<=5;i++){
+    const c=document.getElementById(`pc${i}`),l=document.getElementById(`pl${i}`);
+    if(i<n){c.className="prog-c done";c.textContent="✓";if(l)l.className="prog-l done";}
+    else if(i===n){c.className="prog-c active";if(l)l.className="prog-l";}
+    else{c.className="prog-c";if(l)l.className="prog-l";}
+  }
+}
+function setSr(n,state){
+  document.getElementById(`sr${n}`).className=`sr ${state}`;
+  const b=document.getElementById(`b${n}`);
+  if(state==="active"){b.disabled=false;b.textContent="Go";}
+  if(state==="done"){b.disabled=true;b.textContent="✓";}
+  if(state==="waiting"){b.disabled=true;b.textContent="Go";}
+}
+function setBL(n){const b=document.getElementById(`b${n}`);b.innerHTML='<span class="spinner"></span>';b.disabled=true;}
+function fmtE(w){return(Number(typeof w==="bigint"?w:BigInt(w))/1e18).toFixed(5)+" ETH";}
+function dly(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function updPrev(){
+  const fee=parseFloat(document.getElementById("fi").value)||0.001;
+  const rows=document.getElementById("pr");rows.innerHTML="";
+  let sol=0;
+  CLUBS.forEach(c=>{
+    let bp=0;for(let a=c.as;a<c.ae;a++){if(a>=12&&a<16)bp+=25;else if(a>=16&&a<23)bp+=50;}
+    const sh=(fee*bp/10000).toFixed(5);sol+=parseFloat(sh);
+    const d=document.createElement("div");d.className="prev-row";
+    d.innerHTML=`<span style="color:var(--text-dim)">${c.name}</span><span class="prev-amt g">${sh} ETH</span>`;
+    rows.appendChild(d);
+  });
+  const s=document.createElement("div");s.className="prev-row";
+  s.innerHTML=`<span style="color:var(--text-dim)">Seller (remainder)</span><span class="prev-amt d">${(fee-sol).toFixed(5)} ETH</span>`;
+  rows.appendChild(s);
+}
+updPrev();
+
+function rendPass(periods){
+  document.getElementById("pid").textContent=PID.slice(0,10)+"…"+PID.slice(-6);
+  const l=document.getElementById("tpl");l.innerHTML="";
+  periods.forEach((p,i)=>{
+    const d=document.createElement("div");d.className="tp";
+    d.innerHTML=`<div class="tp-line"></div><div class="tp-box"><div class="tp-club">${p.name}</div><div class="tp-dates">Ages ${p.as}–${p.ae} · ${p.ys}–${p.ye}</div><div class="tp-tags"><span class="tag tag-g">✓ Club signed</span><span class="tag tag-g">✓ Fed signed</span><span class="tag tag-x">ELIGIBLE</span></div></div>`;
+    l.appendChild(d);
+    setTimeout(()=>d.classList.add("vis"),100+i*150);
+  });
+}
+
+function initPay(){
+  const fee=parseFloat(document.getElementById("fi").value)||0.001;
+  const g=document.getElementById("pg2");g.innerHTML="";
+  CLUBS.forEach(c=>{
+    let bp=0;for(let a=c.as;a<c.ae;a++){if(a>=12&&a<16)bp+=25;else if(a>=16&&a<23)bp+=50;}
+    const sh=(fee*bp/10000).toFixed(5),pct=(bp/100).toFixed(2);
+    const d=document.createElement("div");d.className="pay-card";d.id=`pc-${c.id}`;
+    d.innerHTML=`<div class="pay-club">${c.name}</div><div class="pay-co">${c.co}</div><div class="pay-amt">${sh} ETH</div><div class="pay-fml">${c.ae-c.as} yrs × ${bp/100}% = ${pct}%</div><div class="pay-tx" id="tx-${c.id}">Loading…</div>`;
+    g.appendChild(d);
+  });
+}
+function markPaid(id,hash){
+  const c=document.getElementById(`pc-${id}`);if(!c)return;
+  c.classList.add("paid");
+  const t=document.getElementById(`tx-${id}`);if(t&&hash)t.textContent=hash.slice(0,12)+"…"+hash.slice(-8);
+}
+
+async function swAcc(idx){
+  if(MOCK){
+    [0,1,2].forEach(i=>document.getElementById(`ab${i+1}`).className=i===idx?"acct-btn active":"acct-btn");
+    document.getElementById("ca").textContent=["Acc1","Acc2","Acc3"][idx];
+    return;
+  }
+  // Just show instruction - user must switch in MetaMask manually
+  const names=["Account 1 (Federation/Buyer)","Account 2 (Seller)","Account 3 (Clubs wallet)"];
+  lg(`Switch to ${names[idx]} in MetaMask manually, then come back here.`,"a");
+  setSt(`Switch to ${names[idx]} directly in MetaMask, then click Go.`,"warn");
+}
+
+// Auto-detect account change from MetaMask
+function setupAccountListener(){
+  if(!window.ethereum) return;
+  window.ethereum.on("accountsChanged", async (newAccounts)=>{
+    if(!provider||!newAccounts||newAccounts.length===0) return;
+    try{
+      signer=await provider.getSigner();
+      const addr=await signer.getAddress();
+      const ra=document.getElementById("ra").value.trim();
+      const ea=document.getElementById("ea").value.trim();
+      reg=new ethers.Contract(ra,RABI,signer);
+      esc=new ethers.Contract(ea,EABI,signer);
+      document.getElementById("ca").textContent=addr.slice(0,8)+"…";
+      // Highlight which account button matches
+      const a1="0x3D34f0Be82D740E76516b06F656141BAbcB85D7b".toLowerCase();
+      const a2="0x87cE1cf2A5F8c6fbE503f744eAD4a6A3B0F47D24".toLowerCase();
+      const a3="0x96BC9E872BdCFe48b494b4C6106E38Be86d5B5d2".toLowerCase();
+      const cur=addr.toLowerCase();
+      const idx=cur===a1?0:cur===a2?1:cur===a3?2:-1;
+      [0,1,2].forEach(i=>document.getElementById(`ab${i+1}`).className=idx===i?"acct-btn active":"acct-btn");
+      lg(`Account switched → ${addr.slice(0,10)}…`,"g");
+      setSt(`Active account: ${addr.slice(0,10)}… — ready.`,"ok");
+    }catch(e){lg("Account switch error: "+e.message,"r");}
+  });
+}
+
+async function connectWallet(){
+  if(!window.ethereum){setSt("MetaMask not found.","err");return;}
+  try{
+    lg("Connecting MetaMask…","a");
+    provider=new ethers.BrowserProvider(window.ethereum);
+    accs=await provider.send("eth_requestAccounts",[]);
+    signer=await provider.getSigner();
+    const net=await provider.getNetwork();
+    const chainId=Number(net.chainId);
+    lg("Network detected: chainId="+chainId,"a");
+    if(chainId!==11155111){
+      setSt("Wrong network (chainId="+chainId+") — switch MetaMask to Sepolia.","err");
+      lg("Wrong network: "+chainId+" — need 11155111 (Sepolia)","r");
+      return;
+    }
+    const ra=document.getElementById("ra").value.trim();
+    const ea=document.getElementById("ea").value.trim();
+    if(!ra||!ea){setSt("Paste both contract addresses first.","err");lg("Missing addresses","r");return;}
+    reg=new ethers.Contract(ra,RABI,signer);
+    esc=new ethers.Contract(ea,EABI,signer);
+    lg("Contracts loaded. esc="+ea.slice(0,10)+"…","g");
+    document.getElementById("nd").classList.add("ok");
+    document.getElementById("nl").textContent="Sepolia · Connected";
+    document.getElementById("ab").style.display="flex";
+    document.getElementById("ca").textContent=(await signer.getAddress()).slice(0,8)+"…";
+    document.getElementById("el").style.display="inline-flex";
+    document.getElementById("el").href=`https://sepolia.etherscan.io/address/${ea}`;
+    lg("Connected! Loading passport…","g");setSt("Connected to Sepolia.","ok");
+    setupAccountListener();
+    await loadPass();
+    setPg(2);setSr(1,"active");
+    esc.on("SolidarityPaid",(tid,cid,w,amt,ev)=>{
+      markPaid(Number(cid),ev.log.transactionHash);
+      lg(`<strong>SolidarityPaid</strong> → Club #${Number(cid)} · <strong>${fmtE(amt)}</strong>`,"g");
+    });
+    esc.on("TransferExecuted",(tid,sel,sol)=>{
+      document.getElementById("tb").textContent=`Total: ${fmtE(sol)}`;
+      lg(`<strong>TransferExecuted</strong> · Seller: ${fmtE(sel)} · Solidarity: ${fmtE(sol)}`,"g");
+    });
+  }catch(e){setSt("Connection error: "+e.message,"err");lg("Error: "+e.message,"r");}
+}
+
+async function loadPass(){
+  try{
+    const len=await reg.getTrainingHistoryLength(PID);
+    const periods=[];
+    for(let i=0;i<Number(len);i++){
+      const tp=await reg.getTrainingPeriod(PID,i);
+      const cl=await reg.clubs(tp[0]);
+      periods.push({name:cl[0],as:tp[3],ae:tp[4],ys:tp[1],ye:tp[2]});
+    }
+    rendPass(periods);lg(`Passport loaded: ${len} period(s).`,"g");
+  }catch(e){
+    lg("Using default passport display.","a");
+    rendPass([{name:"Accra FC",as:12,ae:16,ys:2015,ye:2019},{name:"Ligue des Champions FC",as:16,ae:20,ys:2019,ye:2023}]);
+  }
+}
+
+function afterS(cur,next){
+  setSr(cur,"done");
+  if(next<=5){setSr(next,"active");setPg(next+1);}
+  const hints=["","","Switch to Account 2 (Seller) → click Go on step 2","Switch back to Account 1 → click Go on step 3","Stay on Account 1 — deposit funds","Stay on Account 1 — execute!"];
+  if(hints[next])setSt(hints[next],"warn");
+}
+function errS(n,e){
+  lg("Error step "+n+": "+e.message,"r");
+  document.getElementById(`b${n}`).textContent="Retry";
+  document.getElementById(`b${n}`).disabled=false;
+  setSt("Error — check log. Are you on the right account?","err");
+}
+
+async function s1(){
+  const fee=parseFloat(document.getElementById("fi").value)||0.001;
+  const fw=ethers.parseEther(fee.toString());
+  setBL(1);lg("Step 1: Initiating transfer…","a");
+  if(MOCK){await dly(1200);tid=1;lg("<strong>TransferInitiated</strong> · Transfer #1","g");afterS(1,2);return;}
+  try{
+    const tx=await esc.initiateTransfer(PID,SELLER,fw,true);
+    lg("Tx: "+tx.hash.slice(0,14)+"…","a");
+    const rc=await tx.wait();
+    // Parse transferId from logs
+    tid=null;
+    for(const log of rc.logs){
+      try{
+        const parsed=esc.interface.parseLog(log);
+        if(parsed&&parsed.name==="TransferInitiated"){
+          tid=Number(parsed.args[0]);
+          break;
+        }
+      }catch(e){}
+    }
+    if(!tid){tid=Number(await esc.nextTransferId())-1;}
+    lg(`<strong>TransferInitiated</strong> · Transfer #${tid} · <a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank" class="eth-lnk">↗ Etherscan</a>`,"g");
+    afterS(1,2);
+  }catch(e){errS(1,e);}
+}
+
+async function s2(){
+  setBL(2);lg("Step 2: Seller confirming… (Account 2)","a");
+  if(MOCK){await dly(1000);lg("<strong>TransferSellerConfirmed</strong>","g");afterS(2,3);return;}
+  try{
+    const tx=await esc.confirmTransferBySeller(tid);await tx.wait();
+    lg(`<strong>TransferSellerConfirmed</strong> · <a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank" class="eth-lnk">↗ Etherscan</a>`,"g");
+    afterS(2,3);
+  }catch(e){errS(2,e);}
+}
+
+async function s3(){
+  setBL(3);lg("Step 3: Federation confirming… (Account 1)","a");
+  if(MOCK){await dly(1000);lg("<strong>TransferFederationConfirmed</strong>","g");afterS(3,4);return;}
+  try{
+    const tx=await esc.confirmTransferByFederation(tid);await tx.wait();
+    lg(`<strong>TransferFederationConfirmed</strong> · <a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank" class="eth-lnk">↗ Etherscan</a>`,"g");
+    afterS(3,4);
+  }catch(e){errS(3,e);}
+}
+
+async function s4(){
+  const fee=parseFloat(document.getElementById("fi").value)||0.001;
+  const fw=ethers.parseEther(fee.toString());
+  setBL(4);lg(`Step 4: Depositing ${fee} ETH into escrow…`,"a");
+  initPay();
+  if(MOCK){await dly(1400);lg(`<strong>TransferDeposited</strong> · ${fee} ETH locked ⚡`,"g");afterS(4,5);return;}
+  try{
+    const tx=await esc.depositTransferFee(tid,{value:fw});await tx.wait();
+    lg(`<strong>TransferDeposited</strong> · <a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank" class="eth-lnk">↗ Etherscan</a>`,"g");
+    afterS(4,5);
+  }catch(e){errS(4,e);}
+}
+
+async function s5(){
+  setBL(5);lg("Step 5: Executing — distributing solidarity payments…","a");
+  if(MOCK){
+    for(let i=0;i<CLUBS.length;i++){
+      await dly(700+i*500);const c=CLUBS[i];let bp=0;
+      for(let a=c.as;a<c.ae;a++){if(a>=12&&a<16)bp+=25;else if(a>=16&&a<23)bp+=50;}
+      const fee=parseFloat(document.getElementById("fi").value)||0.001;
+      const amt=(fee*bp/10000).toFixed(5);
+      const fh="0x"+Array.from({length:64},()=>Math.floor(Math.random()*16).toString(16)).join("");
+      markPaid(c.id,fh);
+      lg(`<strong>SolidarityPaid</strong> → <strong>${c.name}</strong> · <strong>${amt} ETH</strong> ⚡`,"g");
+    }
+    await dly(400);
+    const fee=parseFloat(document.getElementById("fi").value)||0.001;
+    const sol=CLUBS.reduce((a,c)=>{let bp=0;for(let ag=c.as;ag<c.ae;ag++){if(ag>=12&&ag<16)bp+=25;else if(ag>=16&&ag<23)bp+=50;}return a+fee*bp/10000;},0);
+    document.getElementById("tb").textContent=`Total: ${sol.toFixed(5)} ETH`;
+    lg("<strong>TransferExecuted</strong> · All clubs paid in one atomic transaction 🎉","g");
+    lg("✅ From 18 months (FIFA) → a few seconds (Back2Club)","g");
+    setSr(5,"done");setPg(6);setSt("✅ All solidarity payments distributed on-chain.","ok");
+    return;
+  }
+  try{
+    const tx=await esc.executeTransfer(tid);
+    lg(`Executing… <a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank" class="eth-lnk">↗ Etherscan</a>`,"a");
+    await tx.wait();
+    setSr(5,"done");setPg(6);setSt("✅ All solidarity payments distributed on-chain.","ok");
+    lg("✅ From 18 months (FIFA) → a few seconds (Back2Club)","g");
+  }catch(e){errS(5,e);}
+}
+
+function runMock(){
+  MOCK=true;
+  document.getElementById("nd").classList.add("ok");
+  document.getElementById("nl").textContent="Sepolia · Mock Mode";
+  document.getElementById("ab").style.display="flex";
+  document.getElementById("ca").textContent="Account 1 (mock)";
+  rendPass([{name:"Accra FC",as:12,ae:16,ys:2015,ye:2019},{name:"Ligue des Champions FC",as:16,ae:20,ys:2019,ye:2023}]);
+  lg("Mock mode — simulating blockchain behavior.","a");
+  setSt("Mock mode — no wallet needed.","warn");
+  setPg(2);setSr(1,"active");
+}
+</script>
+</body>
+</html>
